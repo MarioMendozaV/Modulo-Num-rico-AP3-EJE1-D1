@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MenteLímite | Módulo Numérico</title>
+  <style>
+    :root {
+      --bg: #f4f8fb;
+      --card: #ffffff;
+      --ink: #17202a;
+      --muted: #607080;
+      --primary: #26a7ff;
+      --primary-dark: #0878c9;
+      --accent: #58cc02;
+      --accent-dark: #46a302;
+      --danger: #ff4b4b;
+      --warning: #ffc800;
+      --border: #d9e7f2;
+      --shadow: 0 18px 40px rgba(18, 59, 94, 0.12);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(38, 167, 255, 0.16), transparent 32rem),
+        radial-gradient(circle at bottom right, rgba(88, 204, 2, 0.12), transparent 32rem),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    button, input { font: inherit; }
+
+    .app {
+      width: min(1180px, 94vw);
+      margin: 0 auto;
+      padding: 24px 0 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 26px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--primary));
+      box-shadow: 0 10px 24px rgba(38, 167, 255, 0.25);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 3vw, 1.9rem);
+      letter-spacing: -0.03em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      border: 2px solid var(--border);
+      background: var(--card);
+      border-radius: 999px;
+      padding: 9px 14px;
+      font-weight: 800;
+      box-shadow: 0 8px 18px rgba(23, 32, 42, 0.05);
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .sidebar, .lesson-card {
+      background: rgba(255, 255, 255, 0.86);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .sidebar {
+      padding: 18px;
+      position: sticky;
+      top: 18px;
+    }
+
+    .sidebar h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+
+    .descriptor {
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0 0 16px;
+      font-size: 0.95rem;
+    }
+
+    .level-map {
+      display: grid;
+      gap: 9px;
+    }
+
+    .level-dot {
+      width: 100%;
+      border: 2px solid var(--border);
+      background: #fff;
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      color: var(--muted);
+      transition: transform 0.15s ease, border 0.15s ease, background 0.15s ease;
+    }
+
+    .level-dot:hover { transform: translateY(-1px); }
+    .level-dot.active {
+      color: var(--ink);
+      border-color: var(--primary);
+      background: #e9f7ff;
+      font-weight: 900;
+    }
+    .level-dot.done {
+      border-color: #bfeaa6;
+      background: #f1ffe9;
+      color: #267000;
+      font-weight: 800;
+    }
+
+    .lesson-card {
+      overflow: hidden;
+    }
+
+    .progress-wrap {
+      padding: 18px 22px 0;
+    }
+
+    .progress-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.92rem;
+      margin-bottom: 8px;
+    }
+
+    .progress {
+      height: 16px;
+      background: #e6eef5;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 2px solid #d5e4ef;
+    }
+
+    .progress > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--primary));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .lesson-body {
+      padding: clamp(20px, 4vw, 36px);
+    }
+
+    .difficulty {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #eef8ff;
+      color: var(--primary-dark);
+      font-weight: 900;
+      margin-bottom: 14px;
+      border: 2px solid #c9eaff;
+    }
+
+    .question-title {
+      margin: 0 0 10px;
+      font-size: clamp(1.35rem, 3vw, 2.05rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
+    .theory {
+      margin: 0 0 22px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 1.02rem;
+    }
+
+    .math {
+      font-family: "Cambria Math", "Times New Roman", serif;
+      font-weight: 700;
+      background: #f3f8fc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px 7px;
+      white-space: nowrap;
+    }
+
+    .options {
+      display: grid;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      border: 3px solid var(--border);
+      border-bottom-width: 6px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 16px 18px;
+      cursor: pointer;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--ink);
+      transition: transform 0.12s ease, border 0.12s ease, background 0.12s ease;
+    }
+
+    .option-btn:hover, .pair-card:hover {
+      transform: translateY(-1px);
+      border-color: #99d7ff;
+      background: #f7fcff;
+    }
+
+    .option-btn.selected {
+      border-color: var(--primary);
+      background: #e9f7ff;
+    }
+
+    .option-btn.correct {
+      border-color: var(--accent);
+      background: #f1ffe9;
+    }
+
+    .option-btn.wrong {
+      border-color: var(--danger);
+      background: #fff1f1;
+    }
+
+    .table-box {
+      overflow-x: auto;
+      margin: 18px 0;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 14px 16px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f1f8fd;
+      color: var(--primary-dark);
+      font-weight: 900;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .match-area {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .match-col {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+
+    .match-col h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      color: var(--muted);
+    }
+
+    .pair-card {
+      border: 3px solid var(--border);
+      border-bottom-width: 6px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 14px;
+      cursor: pointer;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      font-weight: 800;
+      line-height: 1.35;
+      transition: 0.12s ease;
+    }
+
+    .pair-card.selected {
+      border-color: var(--primary);
+      background: #e9f7ff;
+    }
+
+    .pair-card.paired {
+      border-color: var(--accent);
+      background: #f1ffe9;
+      color: #267000;
+    }
+
+    .pair-card.badpair {
+      border-color: var(--danger);
+      background: #fff1f1;
+    }
+
+    .simulator {
+      display: grid;
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .canvas-wrap {
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      background: white;
+      padding: 12px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6);
+    }
+
+    canvas {
+      width: 100%;
+      height: 330px;
+      display: block;
+      border-radius: 14px;
+      background: linear-gradient(#fbfdff, #f7fbfe);
+    }
+
+    .controls {
+      display: grid;
+      gap: 12px;
+      background: #f6fbff;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      min-width: 180px;
+    }
+
+    .side-toggle {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      border: 2px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .side-toggle button {
+      border: none;
+      background: transparent;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 900;
+      color: var(--muted);
+    }
+
+    .side-toggle button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .readout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .readout div {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      font-weight: 900;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px;
+      border-top: 2px solid var(--border);
+      background: #f9fcff;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 16px;
+      padding: 14px 20px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.02); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: #e8f1f8;
+      color: #31475a;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 6px 0 var(--accent-dark);
+      min-width: 150px;
+    }
+
+    .feedback {
+      display: none;
+      border-radius: 20px;
+      padding: 16px 18px;
+      margin-top: 20px;
+      font-weight: 800;
+      line-height: 1.45;
+      border: 2px solid transparent;
+    }
+
+    .feedback.show { display: block; }
+    .feedback.ok {
+      background: #f1ffe9;
+      border-color: #bfeaa6;
+      color: #267000;
+    }
+    .feedback.no {
+      background: #fff1f1;
+      border-color: #ffc2c2;
+      color: #9a1e1e;
+    }
+
+    .final-screen {
+      text-align: center;
+      padding: 34px 10px;
+    }
+
+    .final-screen h2 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      margin: 0 0 8px;
+      letter-spacing: -0.04em;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 22px 0;
+    }
+
+    .score-card {
+      border: 2px solid var(--border);
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      font-weight: 900;
+    }
+
+    .score-card span {
+      display: block;
+      color: var(--primary-dark);
+      font-size: 1.7rem;
+      margin-top: 4px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 880px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; }
+      .level-map { grid-template-columns: repeat(5, 1fr); }
+      .level-dot { padding: 9px; justify-content: center; }
+      .level-dot .dot-label { display: none; }
+      .match-area { grid-template-columns: 1fr; }
+      .score-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      .topbar, .actions { align-items: stretch; flex-direction: column; }
+      .status { justify-content: flex-start; }
+      .readout { grid-template-columns: 1fr; }
+      .btn-primary { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">L</div>
+        <div>
+          <h1>MenteLímite</h1>
+          <p>Componente numérico · Límites y límites laterales</p>
+        </div>
+      </div>
+      <div class="status" aria-live="polite">
+        <div class="pill" id="hearts">❤️❤️❤️❤️❤️</div>
+        <div class="pill" id="xp">XP: 0</div>
+        <div class="pill" id="streak">Racha: 0</div>
+      </div>
+    </header>
+
+    <section class="layout">
+      <aside class="sidebar">
+        <h2>Descriptor evaluado</h2>
+        <p class="descriptor">Comprende el concepto de límite de una función y límites laterales; estima límites mediante gráficos y tablas.</p>
+        <div class="level-map" id="levelMap" aria-label="Mapa de niveles"></div>
+      </aside>
+
+      <section class="lesson-card">
+        <div class="progress-wrap">
+          <div class="progress-info">
+            <span id="progressText">Pregunta 1 de 20</span>
+            <span id="difficultyText">Nivel bajo</span>
+          </div>
+          <div class="progress" aria-label="Progreso de la lección"><div id="progressBar"></div></div>
+        </div>
+
+        <div class="lesson-body" id="lessonBody"></div>
+
+        <div class="actions" id="actions">
+          <button class="btn btn-secondary" id="restartBtn" type="button">Reiniciar</button>
+          <button class="btn btn-primary" id="checkBtn" type="button" disabled>Comprobar</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const questions = [
+      {
+        id: 1,
+        type: "choice",
+        level: "Base teórica",
+        difficulty: "Nivel bajo",
+        prompt: "¿Qué describe el límite de una función cuando x se acerca a un número a?",
+        theory: "Un límite no pregunta necesariamente cuánto vale la función exactamente en a, sino hacia qué valor se aproxima f(x) cuando x se acerca a a.",
+        options: [
+          "El valor que toma siempre la función en todos los puntos.",
+          "El valor al que se aproxima f(x) cuando x se acerca a a.",
+          "El mayor valor posible de la función.",
+          "La pendiente de la recta tangente."
+        ],
+        answer: 1,
+        explanation: "Correcto: el límite estudia el comportamiento cercano a un punto, no solamente el valor exacto en ese punto."
+      },
+      {
+        id: 2,
+        type: "choice",
+        level: "Límites laterales",
+        difficulty: "Nivel bajo",
+        prompt: "La notación <span class='math'>lim<sub>x→a⁻</sub> f(x)</span> significa que x se acerca a a:",
+        theory: "El símbolo a⁻ indica aproximación por valores menores que a; es decir, desde la izquierda en la recta numérica.",
+        options: ["Desde la derecha.", "Desde la izquierda.", "Solo tomando x = a.", "Desde valores negativos únicamente."],
+        answer: 1,
+        explanation: "a⁻ significa acercarse a a por la izquierda: x toma valores menores que a."
+      },
+      {
+        id: 3,
+        type: "choice",
+        level: "Condición de existencia",
+        difficulty: "Nivel bajo",
+        prompt: "Para que exista <span class='math'>lim<sub>x→a</sub> f(x)</span>, ¿qué debe ocurrir con los límites laterales?",
+        theory: "El límite bilateral existe cuando el límite por la izquierda y el límite por la derecha existen y son iguales.",
+        options: [
+          "Deben ser diferentes.",
+          "Solo debe existir el límite por la izquierda.",
+          "Deben existir y tener el mismo valor.",
+          "La función debe valer 0 en a."
+        ],
+        answer: 2,
+        explanation: "El límite bilateral existe si ambos límites laterales coinciden."
+      },
+      {
+        id: 4,
+        type: "tableChoice",
+        level: "Estimación por tabla",
+        difficulty: "Nivel bajo",
+        prompt: "Observa la tabla. ¿Cuál es la mejor estimación de <span class='math'>lim<sub>x→2</sub> f(x)</span>?",
+        theory: "Cuando x se aproxima a 2 por ambos lados, los valores de f(x) se acercan a un mismo número.",
+        table: {
+          headers: ["x", "1.90", "1.99", "1.999", "2.001", "2.01", "2.10"],
+          rows: [["f(x)", "3.90", "3.99", "3.999", "4.001", "4.01", "4.10"]]
+        },
+        options: ["2", "3", "4", "No existe"],
+        answer: 2,
+        explanation: "Los valores se acercan a 4 tanto por la izquierda como por la derecha."
+      },
+      {
+        id: 5,
+        type: "choice",
+        level: "Lectura de gráfico",
+        difficulty: "Nivel bajo-medio",
+        prompt: "En un gráfico hay un círculo abierto en (3, 5) y un punto lleno en (3, 1). Cerca de x = 3, la curva se aproxima al círculo abierto. ¿Cuál es el límite?",
+        theory: "Un círculo abierto puede representar un valor al que la función se acerca, aunque el valor exacto f(3) sea distinto.",
+        options: ["1", "3", "5", "No existe"],
+        answer: 2,
+        explanation: "Aunque f(3) = 1, los valores cercanos de la curva se aproximan a 5. Por eso el límite es 5."
+      },
+      {
+        id: 6,
+        type: "match",
+        level: "Relacionar símbolos",
+        difficulty: "Nivel medio",
+        prompt: "Relaciona cada expresión con su significado.",
+        theory: "La notación de límites distingue entre aproximarse por la izquierda, por la derecha, por ambos lados y evaluar exactamente la función.",
+        pairs: [
+          { left: "<span class='math'>lim<sub>x→a⁻</sub> f(x)</span>", right: "Límite cuando x se acerca a a por la izquierda." },
+          { left: "<span class='math'>lim<sub>x→a⁺</sub> f(x)</span>", right: "Límite cuando x se acerca a a por la derecha." },
+          { left: "<span class='math'>lim<sub>x→a</sub> f(x)</span>", right: "Límite bilateral: x se acerca a a por ambos lados." },
+          { left: "<span class='math'>f(a)</span>", right: "Valor exacto de la función cuando x es igual a a." }
+        ],
+        explanation: "La clave es separar aproximación lateral, aproximación bilateral y valor puntual."
+      },
+      {
+        id: 7,
+        type: "choice",
+        level: "Cálculo directo",
+        difficulty: "Nivel medio",
+        prompt: "Calcula <span class='math'>lim<sub>x→2</sub> (x + 1)</span>.",
+        theory: "En funciones continuas como una recta, el límite se obtiene sustituyendo directamente el valor al que se acerca x.",
+        options: ["1", "2", "3", "No existe"],
+        answer: 2,
+        explanation: "Como f(x)=x+1 es continua, se sustituye x=2: 2+1=3."
+      },
+      {
+        id: 8,
+        type: "tableChoice",
+        level: "Indeterminación removible",
+        difficulty: "Nivel medio",
+        prompt: "La tabla corresponde a <span class='math'>f(x) = (x² − 1)/(x − 1)</span> para valores cercanos a 1, con x ≠ 1. Estima el límite.",
+        theory: "Aunque la expresión no está definida en x = 1, la tabla puede revelar hacia qué valor se aproximan los valores de la función.",
+        table: {
+          headers: ["x", "0.90", "0.99", "0.999", "1.001", "1.01", "1.10"],
+          rows: [["f(x)", "1.90", "1.99", "1.999", "2.001", "2.01", "2.10"]]
+        },
+        options: ["1", "2", "0", "No existe porque f(1) no está definida"],
+        answer: 1,
+        explanation: "Los valores se aproximan a 2. Que f(1) no esté definida no impide que el límite exista."
+      },
+      {
+        id: 9,
+        type: "sim",
+        level: "Simulador gráfico",
+        difficulty: "Nivel medio",
+        prompt: "Usa el simulador para estimar <span class='math'>lim<sub>x→2</sub> (x² − 4)/(x − 2)</span>.",
+        theory: "Acerca x a 2 por ambos lados. Observa si f(x) se aproxima al mismo valor.",
+        graph: {
+          kind: "removable",
+          a: 2,
+          xMin: -1,
+          xMax: 5,
+          yMin: -1,
+          yMax: 7,
+          fx: function(x) { return (Math.abs(x - 2) < 1e-8) ? NaN : (x*x - 4) / (x - 2); },
+          holes: [{x: 2, y: 4}],
+          label: "f(x) = (x² − 4)/(x − 2)"
+        },
+        options: ["2", "4", "0", "No existe"],
+        answer: 1,
+        explanation: "La expresión se comporta como x+2 cuando x≠2. Al acercarse a 2, f(x) se acerca a 4."
+      },
+      {
+        id: 10,
+        type: "tableChoice",
+        level: "Laterales distintos",
+        difficulty: "Nivel medio",
+        prompt: "Según la tabla, ¿existe <span class='math'>lim<sub>x→0</sub> f(x)</span>?",
+        theory: "Compara primero el comportamiento por la izquierda y por la derecha. Si se aproximan a valores distintos, el límite bilateral no existe.",
+        table: {
+          headers: ["x", "-0.10", "-0.01", "-0.001", "0.001", "0.01", "0.10"],
+          rows: [["f(x)", "-1.1", "-1.01", "-1.001", "3.001", "3.01", "3.1"]]
+        },
+        options: ["Sí, vale -1", "Sí, vale 3", "Sí, vale 0", "No existe"],
+        answer: 3,
+        explanation: "Por la izquierda los valores se acercan a -1; por la derecha se acercan a 3. Como son distintos, el límite bilateral no existe."
+      },
+      {
+        id: 11,
+        type: "choice",
+        level: "Errores frecuentes",
+        difficulty: "Nivel medio",
+        prompt: "Si <span class='math'>lim<sub>x→a⁻</sub> f(x)=4</span> y <span class='math'>lim<sub>x→a⁺</sub> f(x)=7</span>, entonces:",
+        theory: "El límite bilateral exige igualdad entre los dos límites laterales.",
+        options: [
+          "El límite bilateral es 4.",
+          "El límite bilateral es 7.",
+          "El límite bilateral es 11.",
+          "El límite bilateral no existe."
+        ],
+        answer: 3,
+        explanation: "Como 4 ≠ 7, no hay un único valor al que f(x) se aproxime por ambos lados."
+      },
+      {
+        id: 12,
+        type: "match",
+        level: "Relacionar conclusiones",
+        difficulty: "Nivel medio-alto",
+        prompt: "Relaciona cada situación con la conclusión correcta.",
+        theory: "Una tabla o gráfico debe interpretarse comparando la tendencia izquierda, la tendencia derecha y el valor puntual si aparece.",
+        pairs: [
+          { left: "Ambos laterales se acercan a 6.", right: "El límite bilateral existe y vale 6." },
+          { left: "El lateral izquierdo se acerca a 2 y el derecho a 5.", right: "El límite bilateral no existe." },
+          { left: "La función no está definida en a, pero ambos laterales se acercan a 8.", right: "El límite existe y vale 8." },
+          { left: "f(a)=10, pero cerca de a la curva se acerca a 3.", right: "El límite es 3, aunque f(a) sea 10." }
+        ],
+        explanation: "El límite depende del comportamiento cercano, no necesariamente del valor exacto de la función en el punto."
+      },
+      {
+        id: 13,
+        type: "sim",
+        level: "Salto en el gráfico",
+        difficulty: "Nivel medio-alto",
+        prompt: "Explora la función por tramos y decide si existe <span class='math'>lim<sub>x→1</sub> f(x)</span>.",
+        theory: "En una función con salto, el valor aproximado puede cambiar según se llegue desde la izquierda o desde la derecha.",
+        graph: {
+          kind: "jump",
+          a: 1,
+          xMin: -2,
+          xMax: 4,
+          yMin: 0,
+          yMax: 7,
+          fx: function(x) { return x < 1 ? 2 + 0.2*(x - 1) : 5 + 0.2*(x - 1); },
+          leftValue: 2,
+          rightValue: 5,
+          holes: [{x: 1, y: 2}, {x: 1, y: 5}],
+          label: "f(x) tiene un salto en x = 1"
+        },
+        options: ["Sí, vale 2", "Sí, vale 5", "Sí, vale 3.5", "No existe"],
+        answer: 3,
+        explanation: "Al acercarse por la izquierda, f(x) se aproxima a 2; por la derecha, a 5. Por tanto, el límite bilateral no existe."
+      },
+      {
+        id: 14,
+        type: "choice",
+        level: "Aplicación directa",
+        difficulty: "Nivel medio-alto",
+        prompt: "Una función representa la temperatura T(t) de un líquido. Si <span class='math'>lim<sub>t→10</sub> T(t)=65</span>, la mejor interpretación es:",
+        theory: "En contextos aplicados, el límite expresa el valor al que se acerca una magnitud cuando la variable independiente se acerca a cierto punto.",
+        options: [
+          "Exactamente en t=10 la temperatura tiene que ser 65.",
+          "Cuando t se acerca a 10, la temperatura se aproxima a 65.",
+          "La temperatura máxima siempre es 65.",
+          "La temperatura aumenta 65 unidades por segundo."
+        ],
+        answer: 1,
+        explanation: "El límite describe una aproximación: cuando t está cerca de 10, T(t) está cerca de 65."
+      },
+      {
+        id: 15,
+        type: "tableChoice",
+        level: "Tabla aplicada",
+        difficulty: "Nivel alto",
+        prompt: "La tabla muestra la posición s(t) de un objeto. Estima la velocidad instantánea en t = 2 usando cocientes cercanos <span class='math'>(s(t)-s(2))/(t-2)</span>.",
+        theory: "La velocidad instantánea puede interpretarse como el límite de velocidades promedio cuando el intervalo de tiempo se hace cada vez más pequeño.",
+        table: {
+          headers: ["t", "1.90", "1.99", "1.999", "2.001", "2.01", "2.10"],
+          rows: [["(s(t)-s(2))/(t-2)", "4.90", "4.99", "4.999", "5.001", "5.01", "5.10"]]
+        },
+        options: ["2", "4", "5", "10"],
+        answer: 2,
+        explanation: "Los cocientes se acercan a 5. Por eso la velocidad instantánea estimada en t=2 es 5 unidades por unidad de tiempo."
+      },
+      {
+        id: 16,
+        type: "choice",
+        level: "Razonamiento conceptual",
+        difficulty: "Nivel alto",
+        prompt: "¿Cuál afirmación es siempre correcta?",
+        theory: "Una confusión común es pensar que el límite y el valor de la función en el punto siempre deben coincidir. Eso solo ocurre necesariamente en funciones continuas.",
+        options: [
+          "Si el límite existe, entonces f(a) debe existir.",
+          "Si f(a) existe, entonces el límite siempre existe.",
+          "El límite puede existir aunque f(a) no exista.",
+          "Si los laterales son distintos, se promedian para obtener el límite."
+        ],
+        answer: 2,
+        explanation: "El límite puede existir aunque el valor puntual f(a) no exista; por ejemplo, en una discontinuidad removible."
+      },
+      {
+        id: 17,
+        type: "match",
+        level: "Relacionar funciones",
+        difficulty: "Nivel alto",
+        prompt: "Relaciona cada límite con su valor o conclusión.",
+        theory: "Combina sustitución directa, simplificación y análisis de límites laterales.",
+        pairs: [
+          { left: "<span class='math'>lim<sub>x→3</sub> (x²+1)</span>", right: "10" },
+          { left: "<span class='math'>lim<sub>x→3</sub> (x²−9)/(x−3)</span>", right: "6" },
+          { left: "<span class='math'>lim<sub>x→0</sub> |x|/x</span>", right: "No existe" },
+          { left: "<span class='math'>lim<sub>x→2</sub> 1/(x−2)²</span>", right: "Crece sin cota positiva" }
+        ],
+        explanation: "La primera se resuelve por continuidad; la segunda por simplificación; la tercera tiene laterales -1 y 1; la cuarta crece indefinidamente al acercarse a 2."
+      },
+      {
+        id: 18,
+        type: "sim",
+        level: "Laterales con valor absoluto",
+        difficulty: "Nivel alto",
+        prompt: "Usa el simulador para analizar <span class='math'>lim<sub>x→1</sub> |x−1|/(x−1)</span>.",
+        theory: "El valor absoluto puede generar comportamientos distintos a la izquierda y a la derecha del punto de análisis.",
+        graph: {
+          kind: "absoluteRatio",
+          a: 1,
+          xMin: -2,
+          xMax: 4,
+          yMin: -2,
+          yMax: 2,
+          fx: function(x) { return Math.abs(x - 1) < 1e-8 ? NaN : Math.abs(x - 1) / (x - 1); },
+          holes: [{x: 1, y: -1}, {x: 1, y: 1}],
+          label: "f(x) = |x−1|/(x−1)"
+        },
+        options: ["-1", "1", "0", "No existe"],
+        answer: 3,
+        explanation: "Por la izquierda la función vale -1; por la derecha vale 1. Como los laterales son distintos, el límite bilateral no existe."
+      },
+      {
+        id: 19,
+        type: "tableChoice",
+        level: "Análisis completo",
+        difficulty: "Nivel alto",
+        prompt: "La tabla muestra valores cerca de x = 1. Además se sabe que f(1)=10. ¿Cuál es <span class='math'>lim<sub>x→1</sub> f(x)</span>?",
+        theory: "El valor puntual f(1) puede ser distinto del límite. Para estimar el límite, observa los valores cercanos a 1 por ambos lados.",
+        table: {
+          headers: ["x", "0.90", "0.99", "0.999", "1", "1.001", "1.01", "1.10"],
+          rows: [["f(x)", "1.90", "1.99", "1.999", "10", "2.001", "2.01", "2.10"]]
+        },
+        options: ["1", "2", "10", "No existe"],
+        answer: 1,
+        explanation: "Aunque f(1)=10, los valores cercanos por ambos lados se aproximan a 2. El límite es 2."
+      },
+      {
+        id: 20,
+        type: "choice",
+        level: "Reto final",
+        difficulty: "Nivel alto",
+        prompt: "Una función tiene estos comportamientos: al acercarse a 4 por la izquierda, f(x) se acerca a 9; al acercarse por la derecha, f(x) también se acerca a 9; pero f(4) = -3. ¿Qué afirmación es correcta?",
+        theory: "Distinguir entre límite y valor puntual es esencial para interpretar discontinuidades removibles y gráficos con puntos aislados.",
+        options: [
+          "El límite no existe porque f(4) es diferente de 9.",
+          "El límite existe y vale 9.",
+          "El límite existe y vale -3.",
+          "El límite es el promedio entre 9 y -3."
+        ],
+        answer: 1,
+        explanation: "Los dos límites laterales coinciden en 9. Por tanto, el límite bilateral existe y vale 9, aunque f(4) sea -3."
+      }
+    ];
+
+    const state = {
+      index: 0,
+      selected: null,
+      checked: false,
+      xp: 0,
+      hearts: 5,
+      streak: 0,
+      correctCount: 0,
+      completed: new Set(),
+      matchSelection: { left: null, right: null },
+      matchPairs: {},
+      simSide: "left",
+      simNear: 85
+    };
+
+    const body = document.getElementById("lessonBody");
+    const checkBtn = document.getElementById("checkBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const progressText = document.getElementById("progressText");
+    const progressBar = document.getElementById("progressBar");
+    const difficultyText = document.getElementById("difficultyText");
+    const heartsEl = document.getElementById("hearts");
+    const xpEl = document.getElementById("xp");
+    const streakEl = document.getElementById("streak");
+    const levelMap = document.getElementById("levelMap");
+    const actions = document.getElementById("actions");
+
+    function shuffle(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function renderMap() {
+      levelMap.innerHTML = "";
+      questions.forEach((q, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "level-dot" + (i === state.index ? " active" : "") + (state.completed.has(i) ? " done" : "");
+        btn.innerHTML = `<span>${state.completed.has(i) ? "✓" : i + 1}</span><span class="dot-label">${q.level}</span>`;
+        btn.addEventListener("click", () => {
+          state.index = i;
+          resetQuestionState();
+          renderQuestion();
+        });
+        levelMap.appendChild(btn);
+      });
+    }
+
+    function updateStatus() {
+      heartsEl.textContent = "❤️".repeat(Math.max(0, state.hearts)) + "🖤".repeat(Math.max(0, 5 - state.hearts));
+      xpEl.textContent = `XP: ${state.xp}`;
+      streakEl.textContent = `Racha: ${state.streak}`;
+      const pct = (state.index / questions.length) * 100;
+      progressBar.style.width = `${pct}%`;
+      progressText.textContent = `Pregunta ${Math.min(state.index + 1, questions.length)} de ${questions.length}`;
+      difficultyText.textContent = questions[state.index] ? questions[state.index].difficulty : "Completado";
+    }
+
+    function resetQuestionState() {
+      state.selected = null;
+      state.checked = false;
+      state.matchSelection = { left: null, right: null };
+      state.matchPairs = {};
+      state.simSide = "left";
+      state.simNear = 85;
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Comprobar";
+    }
+
+    function renderQuestion() {
+      if (state.index >= questions.length) {
+        renderFinal();
+        return;
+      }
+      const q = questions[state.index];
+      updateStatus();
+      renderMap();
+      actions.classList.remove("hidden");
+      body.innerHTML = `
+        <span class="difficulty">${q.level} · ${q.difficulty}</span>
+        <h2 class="question-title">${q.prompt}</h2>
+        <p class="theory">${q.theory}</p>
+        <div id="activity"></div>
+        <div class="feedback" id="feedback"></div>
+      `;
+
+      if (q.type === "choice") renderChoice(q);
+      if (q.type === "tableChoice") renderTableChoice(q);
+      if (q.type === "match") renderMatch(q);
+      if (q.type === "sim") renderSim(q);
+    }
+
+    function renderChoice(q) {
+      const activity = document.getElementById("activity");
+      activity.innerHTML = `<div class="options" id="options"></div>`;
+      const options = document.getElementById("options");
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.innerHTML = opt;
+        btn.addEventListener("click", () => selectOption(i));
+        options.appendChild(btn);
+      });
+    }
+
+    function renderTableChoice(q) {
+      const activity = document.getElementById("activity");
+      const head = q.table.headers.map(h => `<th>${h}</th>`).join("");
+      const rows = q.table.rows.map(row => `<tr>${row.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+      activity.innerHTML = `
+        <div class="table-box">
+          <table>
+            <thead><tr>${head}</tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="options" id="options"></div>
+      `;
+      const options = document.getElementById("options");
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.innerHTML = opt;
+        btn.addEventListener("click", () => selectOption(i));
+        options.appendChild(btn);
+      });
+    }
+
+    function selectOption(index) {
+      if (state.checked) return;
+      state.selected = index;
+      document.querySelectorAll(".option-btn").forEach((btn, i) => {
+        btn.classList.toggle("selected", i === index);
+      });
+      checkBtn.disabled = false;
+    }
+
+    function renderMatch(q) {
+      const activity = document.getElementById("activity");
+      const leftCards = q.pairs.map((p, i) => ({ id: `L${i}`, html: p.left }));
+      const rightCards = shuffle(q.pairs.map((p, i) => ({ id: `R${i}`, html: p.right })));
+      activity.innerHTML = `
+        <div class="match-area">
+          <div class="match-col"><h3>Expresión o situación</h3><div id="leftCol"></div></div>
+          <div class="match-col"><h3>Significado o conclusión</h3><div id="rightCol"></div></div>
+        </div>
+      `;
+      const leftCol = document.getElementById("leftCol");
+      const rightCol = document.getElementById("rightCol");
+      leftCol.className = "match-col";
+      rightCol.className = "match-col";
+
+      leftCards.forEach(card => {
+        const el = makePairCard(card, "left");
+        leftCol.appendChild(el);
+      });
+      rightCards.forEach(card => {
+        const el = makePairCard(card, "right");
+        rightCol.appendChild(el);
+      });
+    }
+
+    function makePairCard(card, side) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "pair-card";
+      el.dataset.id = card.id;
+      el.dataset.side = side;
+      el.innerHTML = card.html;
+      el.addEventListener("click", () => choosePair(el));
+      return el;
+    }
+
+    function choosePair(el) {
+      if (state.checked || el.classList.contains("paired")) return;
+      const side = el.dataset.side;
+      const id = el.dataset.id;
+      document.querySelectorAll(`.pair-card[data-side="${side}"]`).forEach(c => c.classList.remove("selected"));
+      el.classList.add("selected");
+      state.matchSelection[side] = id;
+
+      if (state.matchSelection.left && state.matchSelection.right) {
+        state.matchPairs[state.matchSelection.left] = state.matchSelection.right;
+        const leftEl = document.querySelector(`.pair-card[data-id="${state.matchSelection.left}"]`);
+        const rightEl = document.querySelector(`.pair-card[data-id="${state.matchSelection.right}"]`);
+        leftEl.classList.add("paired");
+        rightEl.classList.add("paired");
+        leftEl.classList.remove("selected");
+        rightEl.classList.remove("selected");
+        state.matchSelection = { left: null, right: null };
+      }
+      checkBtn.disabled = Object.keys(state.matchPairs).length !== questions[state.index].pairs.length;
+    }
+
+    function renderSim(q) {
+      const activity = document.getElementById("activity");
+      activity.innerHTML = `
+        <div class="simulator">
+          <div class="canvas-wrap"><canvas id="graphCanvas" width="900" height="420" aria-label="Simulador de gráfica"></canvas></div>
+          <div class="controls">
+            <div class="control-row">
+              <strong>Acercamiento:</strong>
+              <div class="side-toggle" aria-label="Elegir lado de aproximación">
+                <button type="button" id="leftSide" class="active">Izquierda</button>
+                <button type="button" id="rightSide">Derecha</button>
+              </div>
+            </div>
+            <div class="control-row">
+              <label for="nearRange"><strong>Qué tan cerca está x del punto:</strong></label>
+              <input id="nearRange" type="range" min="1" max="100" value="85" />
+            </div>
+            <div class="readout">
+              <div id="xRead">x ≈</div>
+              <div id="yRead">f(x) ≈</div>
+            </div>
+          </div>
+          <div class="options" id="options"></div>
+        </div>
+      `;
+      document.getElementById("leftSide").addEventListener("click", () => setSimSide("left", q));
+      document.getElementById("rightSide").addEventListener("click", () => setSimSide("right", q));
+      document.getElementById("nearRange").addEventListener("input", (e) => {
+        state.simNear = Number(e.target.value);
+        drawGraph(q);
+      });
+      const options = document.getElementById("options");
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.innerHTML = opt;
+        btn.addEventListener("click", () => selectOption(i));
+        options.appendChild(btn);
+      });
+      drawGraph(q);
+    }
+
+    function setSimSide(side, q) {
+      state.simSide = side;
+      document.getElementById("leftSide").classList.toggle("active", side === "left");
+      document.getElementById("rightSide").classList.toggle("active", side === "right");
+      drawGraph(q);
+    }
+
+    function drawGraph(q) {
+      const canvas = document.getElementById("graphCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const g = q.graph;
+      const W = canvas.width;
+      const H = canvas.height;
+      const pad = 48;
+      ctx.clearRect(0, 0, W, H);
+
+      const sx = x => pad + ((x - g.xMin) / (g.xMax - g.xMin)) * (W - 2 * pad);
+      const sy = y => H - pad - ((y - g.yMin) / (g.yMax - g.yMin)) * (H - 2 * pad);
+
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#d9e7f2";
+      ctx.fillStyle = "#607080";
+      ctx.font = "13px system-ui";
+
+      for (let x = Math.ceil(g.xMin); x <= Math.floor(g.xMax); x++) {
+        ctx.beginPath(); ctx.moveTo(sx(x), pad); ctx.lineTo(sx(x), H - pad); ctx.stroke();
+        ctx.fillText(x.toString(), sx(x) - 4, sy(0) + 18);
+      }
+      for (let y = Math.ceil(g.yMin); y <= Math.floor(g.yMax); y++) {
+        ctx.beginPath(); ctx.moveTo(pad, sy(y)); ctx.lineTo(W - pad, sy(y)); ctx.stroke();
+        if (y !== 0) ctx.fillText(y.toString(), sx(0) - 24, sy(y) + 4);
+      }
+
+      ctx.strokeStyle = "#17202a";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx(g.xMin), sy(0)); ctx.lineTo(sx(g.xMax), sy(0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx(0), sy(g.yMin)); ctx.lineTo(sx(0), sy(g.yMax)); ctx.stroke();
+
+      ctx.strokeStyle = "#26a7ff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      let drawing = false;
+      const n = 900;
+      for (let i = 0; i <= n; i++) {
+        const x = g.xMin + (i / n) * (g.xMax - g.xMin);
+        const y = g.fx(x);
+        if (!Number.isFinite(y) || y < g.yMin - 2 || y > g.yMax + 2 || Math.abs(x - g.a) < 0.005) {
+          drawing = false;
+          continue;
+        }
+        if (!drawing) {
+          ctx.beginPath();
+          ctx.moveTo(sx(x), sy(y));
+          drawing = true;
+        } else {
+          ctx.lineTo(sx(x), sy(y));
+        }
+        ctx.stroke();
+      }
+
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = "#ff4b4b";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx(g.a), pad); ctx.lineTo(sx(g.a), H - pad); ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (g.holes) {
+        g.holes.forEach(h => {
+          ctx.beginPath();
+          ctx.fillStyle = "white";
+          ctx.strokeStyle = "#17202a";
+          ctx.lineWidth = 3;
+          ctx.arc(sx(h.x), sy(h.y), 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      const closeness = state.simNear / 100;
+      const epsilon = Math.pow(1.04 - closeness, 3) * 2.4 + 0.008;
+      const xProbe = state.simSide === "left" ? g.a - epsilon : g.a + epsilon;
+      const yProbe = g.fx(xProbe);
+
+      if (Number.isFinite(yProbe)) {
+        ctx.beginPath();
+        ctx.fillStyle = "#58cc02";
+        ctx.strokeStyle = "#267000";
+        ctx.lineWidth = 3;
+        ctx.arc(sx(xProbe), sy(yProbe), 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#17202a";
+      ctx.font = "bold 16px system-ui";
+      ctx.fillText(g.label, pad, 26);
+      ctx.fillStyle = "#ff4b4b";
+      ctx.fillText(`x → ${g.a}`, sx(g.a) + 8, pad + 18);
+
+      document.getElementById("xRead").innerHTML = `x ≈ <span class="math">${formatNumber(xProbe)}</span>`;
+      document.getElementById("yRead").innerHTML = `f(x) ≈ <span class="math">${formatNumber(yProbe)}</span>`;
+    }
+
+    function formatNumber(v) {
+      if (!Number.isFinite(v)) return "no definido";
+      if (Math.abs(v) > 9999) return v.toExponential(2);
+      return (Math.round(v * 10000) / 10000).toString();
+    }
+
+    function checkAnswer() {
+      if (state.checked) {
+        nextQuestion();
+        return;
+      }
+      const q = questions[state.index];
+      let ok = false;
+
+      if (["choice", "tableChoice", "sim"].includes(q.type)) {
+        ok = state.selected === q.answer;
+        document.querySelectorAll(".option-btn").forEach((btn, i) => {
+          btn.disabled = true;
+          if (i === q.answer) btn.classList.add("correct");
+          if (i === state.selected && i !== q.answer) btn.classList.add("wrong");
+        });
+      }
+
+      if (q.type === "match") {
+        ok = q.pairs.every((_, i) => state.matchPairs[`L${i}`] === `R${i}`);
+        document.querySelectorAll(".pair-card").forEach(el => {
+          const id = el.dataset.id;
+          if (id.startsWith("L")) {
+            const expected = "R" + id.slice(1);
+            const actual = state.matchPairs[id];
+            if (actual !== expected) {
+              el.classList.remove("paired");
+              el.classList.add("badpair");
+              const rightEl = document.querySelector(`.pair-card[data-id="${actual}"]`);
+              if (rightEl) {
+                rightEl.classList.remove("paired");
+                rightEl.classList.add("badpair");
+              }
+            }
+          }
+          el.disabled = true;
+        });
+      }
+
+      state.checked = true;
+      state.completed.add(state.index);
+      if (ok) {
+        const gain = q.difficulty.includes("alto") ? 18 : q.difficulty.includes("medio") ? 14 : 10;
+        state.xp += gain;
+        state.streak += 1;
+        state.correctCount += 1;
+        showFeedback(true, `¡Correcto! +${gain} XP. ${q.explanation}`);
+      } else {
+        state.hearts = Math.max(0, state.hearts - 1);
+        state.streak = 0;
+        showFeedback(false, `Casi. ${q.explanation}`);
+      }
+      checkBtn.disabled = false;
+      checkBtn.textContent = state.index === questions.length - 1 ? "Ver resultado" : "Continuar";
+      updateStatus();
+      renderMap();
+    }
+
+    function showFeedback(ok, message) {
+      const fb = document.getElementById("feedback");
+      fb.className = `feedback show ${ok ? "ok" : "no"}`;
+      fb.innerHTML = message;
+    }
+
+    function nextQuestion() {
+      state.index += 1;
+      resetQuestionState();
+      renderQuestion();
+    }
+
+    function renderFinal() {
+      progressBar.style.width = "100%";
+      progressText.textContent = "Lección completada";
+      difficultyText.textContent = "Resultado final";
+      actions.classList.add("hidden");
+      const percent = Math.round((state.correctCount / questions.length) * 100);
+      let message = "Buen inicio: conviene reforzar la diferencia entre valor puntual, límite y límites laterales.";
+      if (percent >= 70) message = "Buen dominio: ya interpretas límites en tablas, gráficas y situaciones aplicadas.";
+      if (percent >= 90) message = "Excelente dominio: puedes pasar a ejercicios con límites algebraicos más exigentes.";
+      body.innerHTML = `
+        <div class="final-screen">
+          <h2>¡Módulo completado!</h2>
+          <p class="theory">${message}</p>
+          <div class="score-grid">
+            <div class="score-card">Aciertos<span>${state.correctCount}/20</span></div>
+            <div class="score-card">Puntaje<span>${percent}%</span></div>
+            <div class="score-card">Experiencia<span>${state.xp} XP</span></div>
+          </div>
+          <button class="btn btn-primary" type="button" onclick="restartLesson()">Practicar de nuevo</button>
+        </div>
+      `;
+    }
+
+    function restartLesson() {
+      state.index = 0;
+      state.selected = null;
+      state.checked = false;
+      state.xp = 0;
+      state.hearts = 5;
+      state.streak = 0;
+      state.correctCount = 0;
+      state.completed = new Set();
+      resetQuestionState();
+      renderQuestion();
+    }
+
+    checkBtn.addEventListener("click", checkAnswer);
+    restartBtn.addEventListener("click", restartLesson);
+
+    renderQuestion();
+  </script>
+</body>
+</html>
