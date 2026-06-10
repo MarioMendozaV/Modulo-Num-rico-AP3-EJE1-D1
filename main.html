@@ -530,6 +530,52 @@
       margin-top: 4px;
     }
 
+
+    .report-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    .diagnostic-note {
+      max-width: 860px;
+      margin: 18px auto 0;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: #f6fbff;
+      border: 2px solid var(--border);
+      color: var(--muted);
+      font-weight: 750;
+      line-height: 1.45;
+      text-align: left;
+    }
+
+    .skill-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+      text-align: left;
+    }
+
+    .skill-mini-card {
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      background: #fff;
+      padding: 12px;
+      font-weight: 850;
+      font-size: 0.9rem;
+    }
+
+    .skill-mini-card span {
+      display: block;
+      color: var(--primary-dark);
+      font-size: 1.25rem;
+      margin-top: 4px;
+    }
+
     .hidden { display: none !important; }
 
     @media (max-width: 880px) {
@@ -914,6 +960,92 @@
       }
     ];
 
+    const BASE_QUESTION_COUNT = questions.length;
+    const baseQuestionIds = new Set(questions.map(q => q.id));
+
+    const skillCatalog = {
+      concepto_limite: "Concepto de límite",
+      valor_vs_limite: "Valor puntual vs. límite",
+      tablas: "Estimación mediante tablas",
+      graficas: "Estimación mediante gráficas",
+      laterales: "Límites laterales",
+      limite_bilateral: "Existencia del límite bilateral",
+      huecos_saltos: "Huecos, saltos y discontinuidades",
+      expresiones_algebraicas: "Expresiones algebraicas",
+      aplicacion: "Aplicación en contexto",
+      sintesis: "Síntesis e interpretación"
+    };
+
+    const skillHints = {
+      concepto_limite: "El límite mira hacia dónde se acerca f(x) cuando x se aproxima a un punto.",
+      valor_vs_limite: "No confundas f(a) con el límite: el límite usa valores cercanos a a.",
+      tablas: "Mira la tendencia de los valores por ambos lados; no busques igualdad exacta.",
+      graficas: "Sigue la curva cerca del punto; el círculo abierto puede marcar el valor límite.",
+      laterales: "Compara qué ocurre al acercarte por izquierda y por derecha.",
+      limite_bilateral: "El límite bilateral existe solo si ambos laterales llegan al mismo valor.",
+      huecos_saltos: "Un hueco no impide el límite; un salto con laterales distintos sí lo impide.",
+      expresiones_algebraicas: "Antes de decidir, observa si puedes simplificar o analizar los laterales.",
+      aplicacion: "En contexto, el límite describe una tendencia cercana, no siempre un valor exacto.",
+      sintesis: "Separa valor puntual, laterales y tendencia bilateral antes de concluir."
+    };
+
+    const questionMeta = {
+      1:  { skill: "concepto_limite", difficultyRank: 1 },
+      2:  { skill: "laterales", difficultyRank: 1 },
+      3:  { skill: "limite_bilateral", difficultyRank: 1 },
+      4:  { skill: "tablas", difficultyRank: 1 },
+      5:  { skill: "valor_vs_limite", difficultyRank: 2 },
+      6:  { skill: "laterales", difficultyRank: 3 },
+      7:  { skill: "expresiones_algebraicas", difficultyRank: 3 },
+      8:  { skill: "huecos_saltos", difficultyRank: 3 },
+      9:  { skill: "graficas", difficultyRank: 3 },
+      10: { skill: "tablas", difficultyRank: 3 },
+      11: { skill: "limite_bilateral", difficultyRank: 3 },
+      12: { skill: "sintesis", difficultyRank: 4 },
+      13: { skill: "huecos_saltos", difficultyRank: 4 },
+      14: { skill: "aplicacion", difficultyRank: 4 },
+      15: { skill: "aplicacion", difficultyRank: 5 },
+      16: { skill: "valor_vs_limite", difficultyRank: 5 },
+      17: { skill: "expresiones_algebraicas", difficultyRank: 5 },
+      18: { skill: "laterales", difficultyRank: 5 },
+      19: { skill: "valor_vs_limite", difficultyRank: 5 },
+      20: { skill: "limite_bilateral", difficultyRank: 5 }
+    };
+
+    questions.forEach(q => {
+      const meta = questionMeta[q.id] || { skill: "sintesis", difficultyRank: 3 };
+      q.baseId = q.id;
+      q.skill = meta.skill;
+      q.skillLabel = skillCatalog[meta.skill];
+      q.difficultyRank = meta.difficultyRank;
+      q.hint = skillHints[meta.skill];
+      q.isReview = false;
+    });
+
+    function sigmoid(z) {
+      return 1 / (1 + Math.exp(-z));
+    }
+
+    function createSkillState() {
+      const obj = {};
+      Object.keys(skillCatalog).forEach(key => {
+        obj[key] = {
+          key,
+          label: skillCatalog[key],
+          correct: 0,
+          wrong: 0,
+          attempts: 0,
+          totalMs: 0,
+          streak: 0,
+          halfLifeHours: 0.12,
+          mastery: sigmoid(-1.25),
+          lastSeen: null,
+          history: []
+        };
+      });
+      return obj;
+    }
+
     const state = {
       index: 0,
       selected: null,
@@ -922,11 +1054,17 @@
       hearts: 5,
       streak: 0,
       correctCount: 0,
+      baseCorrectCount: 0,
       completed: new Set(),
       matchSelection: { left: null, right: null },
       matchPairs: {},
       simSide: "left",
-      simNear: 85
+      simNear: 85,
+      sessionStart: Date.now(),
+      currentQuestionStartedAt: Date.now(),
+      attempts: [],
+      reviewCount: 0,
+      skills: createSkillState()
     };
 
     const body = document.getElementById("lessonBody");
@@ -950,13 +1088,51 @@
       return copy;
     }
 
+    function stripHTML(html) {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html || "";
+      return (tmp.textContent || tmp.innerText || "").trim();
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatPercent(value) {
+      if (!Number.isFinite(value)) return "0%";
+      return `${Math.round(value * 100)}%`;
+    }
+
+    function formatHalfLife(hours) {
+      if (!Number.isFinite(hours)) return "0 min";
+      if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+      if (hours < 24) return `${hours.toFixed(1)} h`;
+      return `${(hours / 24).toFixed(1)} días`;
+    }
+
+    function difficultyLabel(rank) {
+      return {
+        1: "Bajo",
+        2: "Bajo-medio",
+        3: "Medio",
+        4: "Medio-alto",
+        5: "Alto"
+      }[rank] || "Medio";
+    }
+
     function renderMap() {
       levelMap.innerHTML = "";
       questions.forEach((q, i) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "level-dot" + (i === state.index ? " active" : "") + (state.completed.has(i) ? " done" : "");
-        btn.innerHTML = `<span>${state.completed.has(i) ? "✓" : i + 1}</span><span class="dot-label">${q.level}</span>`;
+        const number = q.isReview ? "R" : q.baseId;
+        btn.innerHTML = `<span>${state.completed.has(i) ? "✓" : number}</span><span class="dot-label">${q.isReview ? "Repaso" : q.level}</span>`;
         btn.addEventListener("click", () => {
           state.index = i;
           resetQuestionState();
@@ -970,10 +1146,12 @@
       heartsEl.textContent = "❤️".repeat(Math.max(0, state.hearts)) + "🖤".repeat(Math.max(0, 5 - state.hearts));
       xpEl.textContent = `XP: ${state.xp}`;
       streakEl.textContent = `Racha: ${state.streak}`;
-      const pct = (state.index / questions.length) * 100;
-      progressBar.style.width = `${pct}%`;
-      progressText.textContent = `Pregunta ${Math.min(state.index + 1, questions.length)} de ${questions.length}`;
-      difficultyText.textContent = questions[state.index] ? questions[state.index].difficulty : "Completado";
+      const pct = questions.length <= 1 ? 0 : (state.index / questions.length) * 100;
+      progressBar.style.width = `${Math.min(100, pct)}%`;
+      const current = Math.min(state.index + 1, questions.length);
+      progressText.textContent = `Pregunta ${current} de ${questions.length}`;
+      const q = questions[state.index];
+      difficultyText.textContent = q ? `${q.difficulty}${q.isReview ? " · repaso" : ""}` : "Completado";
     }
 
     function resetQuestionState() {
@@ -996,10 +1174,11 @@
       updateStatus();
       renderMap();
       actions.classList.remove("hidden");
+      const reviewBadge = q.isReview ? `<p class="diagnostic-note"><strong>Repaso adaptativo:</strong> esta pregunta vuelve porque hubo una falla previa en <strong>${q.skillLabel}</strong>.</p>` : "";
       body.innerHTML = `
-        <span class="difficulty">${q.level} · ${q.difficulty}</span>
+        <span class="difficulty">${q.level} · ${q.difficulty} · ${q.skillLabel}</span>
         <h2 class="question-title">${q.prompt}</h2>
-        <p class="theory">${q.theory}</p>
+        ${reviewBadge}
         <div id="activity"></div>
         <div class="feedback" id="feedback"></div>
       `;
@@ -1008,6 +1187,7 @@
       if (q.type === "tableChoice") renderTableChoice(q);
       if (q.type === "match") renderMatch(q);
       if (q.type === "sim") renderSim(q);
+      state.currentQuestionStartedAt = Date.now();
     }
 
     function renderChoice(q) {
@@ -1048,15 +1228,6 @@
       });
     }
 
-    function selectOption(index) {
-      if (state.checked) return;
-      state.selected = index;
-      document.querySelectorAll(".option-btn").forEach((btn, i) => {
-        btn.classList.toggle("selected", i === index);
-      });
-      checkBtn.disabled = false;
-    }
-
     function renderMatch(q) {
       const activity = document.getElementById("activity");
       const leftCards = q.pairs.map((p, i) => ({ id: `L${i}`, html: p.left }));
@@ -1066,12 +1237,12 @@
           <div class="match-col"><h3>Expresión o situación</h3><div id="leftCol"></div></div>
           <div class="match-col"><h3>Significado o conclusión</h3><div id="rightCol"></div></div>
         </div>
+        <p class="theory">Selecciona una tarjeta de la izquierda y luego su pareja de la derecha.</p>
       `;
       const leftCol = document.getElementById("leftCol");
       const rightCol = document.getElementById("rightCol");
       leftCol.className = "match-col";
       rightCol.className = "match-col";
-
       leftCards.forEach(card => {
         const el = makePairCard(card, "left");
         leftCol.appendChild(el);
@@ -1089,29 +1260,24 @@
       el.dataset.id = card.id;
       el.dataset.side = side;
       el.innerHTML = card.html;
-      el.addEventListener("click", () => choosePair(el));
+      el.addEventListener("click", () => {
+        if (el.classList.contains("paired")) return;
+        state.matchSelection[side] = card.id;
+        document.querySelectorAll(`.pair-card[data-side="${side}"]`).forEach(x => x.classList.remove("selected"));
+        el.classList.add("selected");
+        if (state.matchSelection.left && state.matchSelection.right) {
+          state.matchPairs[state.matchSelection.left] = state.matchSelection.right;
+          const leftEl = document.querySelector(`.pair-card[data-id="${state.matchSelection.left}"]`);
+          const rightEl = document.querySelector(`.pair-card[data-id="${state.matchSelection.right}"]`);
+          leftEl.classList.add("paired");
+          rightEl.classList.add("paired");
+          leftEl.classList.remove("selected");
+          rightEl.classList.remove("selected");
+          state.matchSelection = { left: null, right: null };
+          checkBtn.disabled = Object.keys(state.matchPairs).length !== questions[state.index].pairs.length;
+        }
+      });
       return el;
-    }
-
-    function choosePair(el) {
-      if (state.checked || el.classList.contains("paired")) return;
-      const side = el.dataset.side;
-      const id = el.dataset.id;
-      document.querySelectorAll(`.pair-card[data-side="${side}"]`).forEach(c => c.classList.remove("selected"));
-      el.classList.add("selected");
-      state.matchSelection[side] = id;
-
-      if (state.matchSelection.left && state.matchSelection.right) {
-        state.matchPairs[state.matchSelection.left] = state.matchSelection.right;
-        const leftEl = document.querySelector(`.pair-card[data-id="${state.matchSelection.left}"]`);
-        const rightEl = document.querySelector(`.pair-card[data-id="${state.matchSelection.right}"]`);
-        leftEl.classList.add("paired");
-        rightEl.classList.add("paired");
-        leftEl.classList.remove("selected");
-        rightEl.classList.remove("selected");
-        state.matchSelection = { left: null, right: null };
-      }
-      checkBtn.disabled = Object.keys(state.matchPairs).length !== questions[state.index].pairs.length;
     }
 
     function renderSim(q) {
@@ -1145,6 +1311,7 @@
         state.simNear = Number(e.target.value);
         drawGraph(q);
       });
+      updateRangeDirection();
       const options = document.getElementById("options");
       q.options.forEach((opt, i) => {
         const btn = document.createElement("button");
@@ -1161,7 +1328,14 @@
       state.simSide = side;
       document.getElementById("leftSide").classList.toggle("active", side === "left");
       document.getElementById("rightSide").classList.toggle("active", side === "right");
+      updateRangeDirection();
       drawGraph(q);
+    }
+
+    function updateRangeDirection() {
+      const range = document.getElementById("nearRange");
+      if (!range) return;
+      range.classList.toggle("range-rtl", state.simSide === "right");
     }
 
     function drawGraph(q) {
@@ -1267,6 +1441,95 @@
       return (Math.round(v * 10000) / 10000).toString();
     }
 
+    function selectOption(i) {
+      state.selected = i;
+      document.querySelectorAll(".option-btn").forEach((btn, index) => {
+        btn.classList.toggle("selected", index === i);
+      });
+      checkBtn.disabled = false;
+    }
+
+    function showFeedback(ok, text) {
+      const box = document.getElementById("feedback");
+      box.className = `feedback show ${ok ? "ok" : "no"}`;
+      box.innerHTML = text;
+      checkBtn.textContent = "Continuar";
+      checkBtn.disabled = false;
+      updateStatus();
+      renderMap();
+    }
+
+    function getRecallEstimate(skillState, now = Date.now()) {
+      if (!skillState.lastSeen) return 0;
+      const elapsedHours = Math.max(0, (now - skillState.lastSeen) / 3600000);
+      return Math.pow(2, -elapsedHours / Math.max(0.03, skillState.halfLifeHours));
+    }
+
+    function updateSkillModel(q, ok, responseMs) {
+      const s = state.skills[q.skill] || state.skills.sintesis;
+      const now = Date.now();
+      const recallBefore = getRecallEstimate(s, now);
+
+      s.attempts += 1;
+      s.totalMs += responseMs;
+      if (ok) {
+        s.correct += 1;
+        s.streak += 1;
+        s.halfLifeHours = Math.min(240, s.halfLifeHours * (1.55 + 0.06 * q.difficultyRank) + 0.03);
+      } else {
+        s.wrong += 1;
+        s.streak = 0;
+        s.halfLifeHours = Math.max(0.03, s.halfLifeHours * 0.55);
+      }
+
+      const beta = -1.25 + (q.difficultyRank <= 2 ? 0.2 : q.difficultyRank >= 5 ? -0.15 : 0);
+      const gamma = 0.86;
+      const rho = -1.08;
+      s.mastery = sigmoid(beta + gamma * s.correct + rho * s.wrong);
+      s.lastSeen = now;
+      const record = {
+        attempt: state.attempts.length + 1,
+        questionId: q.baseId,
+        correct: ok,
+        mastery: s.mastery,
+        recallBefore,
+        halfLifeHours: s.halfLifeHours,
+        responseMs,
+        at: new Date(now).toISOString()
+      };
+      s.history.push(record);
+      return { skillState: s, recallBefore };
+    }
+
+    function selectedAnswerText(q) {
+      if (["choice", "tableChoice", "sim"].includes(q.type)) {
+        return q.options?.[state.selected] ? stripHTML(q.options[state.selected]) : "Sin respuesta";
+      }
+      if (q.type === "match") {
+        return Object.entries(state.matchPairs).map(([l, r]) => `${l}→${r}`).join(", ");
+      }
+      return "";
+    }
+
+    function expectedAnswerText(q) {
+      if (["choice", "tableChoice", "sim"].includes(q.type)) {
+        return q.options?.[q.answer] ? stripHTML(q.options[q.answer]) : "";
+      }
+      if (q.type === "match") return "Todas las parejas correctas";
+      return "";
+    }
+
+    function addReviewQuestion(q) {
+      const reviewClone = { ...q };
+      reviewClone.id = `${q.baseId}-R${state.reviewCount + 1}`;
+      reviewClone.baseId = q.baseId;
+      reviewClone.isReview = true;
+      reviewClone.level = "Repaso de pregunta errada";
+      reviewClone.reviewNumber = state.reviewCount + 1;
+      questions.push(reviewClone);
+      state.reviewCount += 1;
+    }
+
     function checkAnswer() {
       if (state.checked) {
         nextQuestion();
@@ -1305,29 +1568,45 @@
         });
       }
 
+      const responseMs = Date.now() - state.currentQuestionStartedAt;
+      const { skillState, recallBefore } = updateSkillModel(q, ok, responseMs);
+
+      state.attempts.push({
+        attempt: state.attempts.length + 1,
+        timestamp: new Date().toLocaleString("es-CO"),
+        questionId: q.baseId,
+        isReview: q.isReview,
+        skill: q.skill,
+        skillLabel: q.skillLabel,
+        difficulty: difficultyLabel(q.difficultyRank),
+        difficultyRank: q.difficultyRank,
+        type: q.type,
+        prompt: stripHTML(q.prompt),
+        selected: selectedAnswerText(q),
+        expected: expectedAnswerText(q),
+        correct: ok,
+        responseMs,
+        masteryAfter: skillState.mastery,
+        recallBefore,
+        halfLifeHoursAfter: skillState.halfLifeHours
+      });
+
       state.checked = true;
       state.completed.add(state.index);
+
       if (ok) {
-        const gain = q.difficulty.includes("alto") ? 18 : q.difficulty.includes("medio") ? 14 : 10;
+        const gain = q.difficultyRank >= 5 ? 18 : q.difficultyRank >= 3 ? 14 : 10;
         state.xp += gain;
         state.streak += 1;
         state.correctCount += 1;
+        if (!q.isReview && baseQuestionIds.has(q.baseId)) state.baseCorrectCount += 1;
         showFeedback(true, `¡Correcto! +${gain} XP. ${q.explanation}`);
       } else {
         state.hearts = Math.max(0, state.hearts - 1);
         state.streak = 0;
-        showFeedback(false, `Casi. ${q.explanation}`);
+        addReviewQuestion(q);
+        showFeedback(false, `Casi. <strong>Nota corta:</strong> ${q.hint}<br><span>${q.explanation}</span><br><small>Esta pregunta volverá al final como repaso adaptativo.</small>`);
       }
-      checkBtn.disabled = false;
-      checkBtn.textContent = state.index === questions.length - 1 ? "Ver resultado" : "Continuar";
-      updateStatus();
-      renderMap();
-    }
-
-    function showFeedback(ok, message) {
-      const fb = document.getElementById("feedback");
-      fb.className = `feedback show ${ok ? "ok" : "no"}`;
-      fb.innerHTML = message;
     }
 
     function nextQuestion() {
@@ -1336,30 +1615,393 @@
       renderQuestion();
     }
 
+    function aggregateBy(field) {
+      const groups = {};
+      state.attempts.forEach(a => {
+        const key = a[field];
+        if (!groups[key]) {
+          groups[key] = {
+            key,
+            label: field === "skill" ? a.skillLabel : a[field],
+            attempts: 0,
+            correct: 0,
+            wrong: 0,
+            totalMs: 0
+          };
+        }
+        groups[key].attempts += 1;
+        groups[key].correct += a.correct ? 1 : 0;
+        groups[key].wrong += a.correct ? 0 : 1;
+        groups[key].totalMs += a.responseMs;
+      });
+      return groups;
+    }
+
+    function buildReportData() {
+      const now = Date.now();
+      const durationMs = now - state.sessionStart;
+      const totalAttempts = state.attempts.length;
+      const correctAttempts = state.attempts.filter(a => a.correct).length;
+      const reviewAttempts = state.attempts.filter(a => a.isReview).length;
+      const skillGroups = aggregateBy("skill");
+      const difficultyGroups = aggregateBy("difficulty");
+
+      const skills = Object.keys(skillCatalog).map(key => {
+        const g = skillGroups[key] || { attempts: 0, correct: 0, wrong: 0, totalMs: 0 };
+        const s = state.skills[key];
+        return {
+          key,
+          label: skillCatalog[key],
+          attempts: g.attempts,
+          correct: g.correct,
+          wrong: g.wrong,
+          accuracy: g.attempts ? g.correct / g.attempts : 0,
+          avgSeconds: g.attempts ? (g.totalMs / g.attempts) / 1000 : 0,
+          mastery: s.mastery,
+          recall: getRecallEstimate(s, now),
+          halfLifeHours: s.halfLifeHours,
+          history: s.history
+        };
+      });
+
+      const difficulties = Object.values(difficultyGroups)
+        .sort((a, b) => {
+          const ar = state.attempts.find(x => x.difficulty === a.key)?.difficultyRank || 0;
+          const br = state.attempts.find(x => x.difficulty === b.key)?.difficultyRank || 0;
+          return ar - br;
+        })
+        .map(g => ({
+          label: g.label,
+          attempts: g.attempts,
+          correct: g.correct,
+          wrong: g.wrong,
+          accuracy: g.attempts ? g.correct / g.attempts : 0,
+          avgSeconds: g.attempts ? (g.totalMs / g.attempts) / 1000 : 0
+        }));
+
+      return {
+        generatedAt: new Date(now).toLocaleString("es-CO"),
+        module: "MenteLímite | Componente numérico",
+        learning: "Comprende los conceptos de límite y continuidad y los aplica en diferentes contextos.",
+        descriptor: "Comprende el concepto de valor límite y límites laterales y los estima mediante tablas, gráficas y expresiones algebraicas.",
+        summary: {
+          durationSeconds: durationMs / 1000,
+          baseQuestions: BASE_QUESTION_COUNT,
+          totalQuestionsShown: questions.length,
+          totalAttempts,
+          correctAttempts,
+          wrongAttempts: totalAttempts - correctAttempts,
+          reviewGenerated: state.reviewCount,
+          reviewAttempts,
+          xp: state.xp,
+          accuracy: totalAttempts ? correctAttempts / totalAttempts : 0,
+          baseAccuracy: BASE_QUESTION_COUNT ? state.baseCorrectCount / BASE_QUESTION_COUNT : 0,
+          avgSeconds: totalAttempts ? state.attempts.reduce((s, a) => s + a.responseMs, 0) / totalAttempts / 1000 : 0
+        },
+        skills,
+        difficulties,
+        attempts: state.attempts
+      };
+    }
+
     function renderFinal() {
+      const data = buildReportData();
       progressBar.style.width = "100%";
       progressText.textContent = "Lección completada";
       difficultyText.textContent = "Resultado final";
       actions.classList.add("hidden");
-      const percent = Math.round((state.correctCount / questions.length) * 100);
-      let message = "Buen inicio: conviene reforzar la diferencia entre valor puntual, límite y límites laterales.";
+
+      const percent = Math.round(data.summary.accuracy * 100);
+      let message = "Buen inicio: conviene reforzar las microhabilidades con menor dominio estimado.";
       if (percent >= 70) message = "Buen dominio: ya interpretas límites en tablas, gráficas y situaciones aplicadas.";
       if (percent >= 90) message = "Excelente dominio: puedes pasar a ejercicios con límites algebraicos más exigentes.";
+
+      const topSkills = data.skills
+        .filter(s => s.attempts > 0)
+        .sort((a, b) => a.mastery - b.mastery)
+        .slice(0, 4)
+        .map(s => `<div class="skill-mini-card">${s.label}<span>${formatPercent(s.mastery)}</span></div>`)
+        .join("");
+
       body.innerHTML = `
         <div class="final-screen">
           <h2>¡Módulo completado!</h2>
           <p class="theory">${message}</p>
           <div class="score-grid">
-            <div class="score-card">Aciertos<span>${state.correctCount}/20</span></div>
-            <div class="score-card">Puntaje<span>${percent}%</span></div>
+            <div class="score-card">Aciertos<span>${data.summary.correctAttempts}/${data.summary.totalAttempts}</span></div>
+            <div class="score-card">Dominio global<span>${percent}%</span></div>
+            <div class="score-card">Repasos<span>${data.summary.reviewGenerated}</span></div>
+            <div class="score-card">Tiempo promedio<span>${data.summary.avgSeconds.toFixed(1)} s</span></div>
             <div class="score-card">Experiencia<span>${state.xp} XP</span></div>
+            <div class="score-card">Preguntas base<span>${state.baseCorrectCount}/${BASE_QUESTION_COUNT}</span></div>
           </div>
-          <button class="btn btn-primary" type="button" onclick="restartLesson()">Practicar de nuevo</button>
+          <div class="diagnostic-note">
+            <strong>Diagnóstico rápido:</strong> las microhabilidades con menor dominio estimado deben reforzarse primero.
+            <div class="skill-mini-grid">${topSkills}</div>
+          </div>
+          <div class="report-actions">
+            <button class="btn btn-primary" type="button" onclick="downloadReportHTML()">Descargar informe HTML</button>
+            <button class="btn btn-secondary" type="button" onclick="downloadReportCSV()">Descargar datos CSV</button>
+            <button class="btn btn-secondary" type="button" onclick="restartLesson()">Practicar de nuevo</button>
+          </div>
         </div>
       `;
     }
 
+    function downloadTextFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadReportCSV() {
+      const data = buildReportData();
+      const rows = [
+        ["intento","fecha","pregunta","repaso","microhabilidad","dificultad","tipo","correcta","respuesta_estudiante","respuesta_correcta","tiempo_segundos","dominio_despues","recuperabilidad_antes","vida_media_horas","enunciado"]
+      ];
+      data.attempts.forEach(a => {
+        rows.push([
+          a.attempt,
+          a.timestamp,
+          a.questionId,
+          a.isReview ? "sí" : "no",
+          a.skillLabel,
+          a.difficulty,
+          a.type,
+          a.correct ? "sí" : "no",
+          a.selected,
+          a.expected,
+          (a.responseMs / 1000).toFixed(2),
+          a.masteryAfter.toFixed(4),
+          a.recallBefore.toFixed(4),
+          a.halfLifeHoursAfter.toFixed(4),
+          a.prompt
+        ]);
+      });
+      const csv = rows.map(row => row.map(cell => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(";")).join("\n");
+      downloadTextFile("informe_microhabilidades_limites.csv", csv, "text/csv;charset=utf-8");
+    }
+
+    function downloadReportHTML() {
+      const data = buildReportData();
+      const safeData = JSON.stringify(data).replaceAll("<", "\\u003c");
+      const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Informe de microhabilidades | MenteLímite</title>
+  <style>
+    :root { --primary:#26a7ff; --primary-dark:#0878c9; --accent:#58cc02; --danger:#ff4b4b; --ink:#17202a; --muted:#607080; --border:#d9e7f2; --bg:#f4f8fb; }
+    body { margin:0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+    main { max-width:1180px; margin:0 auto; padding:32px 20px 48px; }
+    header, section { background:#fff; border:2px solid var(--border); border-radius:24px; padding:24px; margin-bottom:18px; box-shadow:0 12px 30px rgba(18,59,94,.08); }
+    h1 { margin:0 0 8px; font-size:2.1rem; color:var(--primary-dark); }
+    h2 { margin:0 0 16px; color:var(--primary-dark); }
+    p { line-height:1.5; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .card { border:2px solid var(--border); border-radius:18px; padding:16px; font-weight:850; background:#fbfdff; }
+    .card span { display:block; color:var(--primary-dark); font-size:1.55rem; margin-top:5px; }
+    .charts { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    canvas { width:100%; height:330px; border:2px solid var(--border); border-radius:18px; background:#fff; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { border-bottom:1px solid var(--border); padding:10px; text-align:left; vertical-align:top; }
+    th { color:var(--primary-dark); background:#f6fbff; position:sticky; top:0; }
+    .ok { color:#267000; font-weight:850; }
+    .bad { color:#9a1e1e; font-weight:850; }
+    .small { font-size:.86rem; color:var(--muted); }
+    @media(max-width:900px){ .grid,.charts{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Informe detallado de microhabilidades</h1>
+    <p><strong>Módulo:</strong> ${escapeHTML(data.module)}<br>
+    <strong>Fecha:</strong> ${escapeHTML(data.generatedAt)}<br>
+    <strong>Aprendizaje:</strong> ${escapeHTML(data.learning)}<br>
+    <strong>Descriptor:</strong> ${escapeHTML(data.descriptor)}</p>
+  </header>
+
+  <section>
+    <h2>Resumen general</h2>
+    <div class="grid">
+      <div class="card">Intentos<span>${data.summary.totalAttempts}</span></div>
+      <div class="card">Aciertos<span>${data.summary.correctAttempts}</span></div>
+      <div class="card">Precisión<span>${Math.round(data.summary.accuracy*100)}%</span></div>
+      <div class="card">Repasos generados<span>${data.summary.reviewGenerated}</span></div>
+      <div class="card">Tiempo total<span>${Math.round(data.summary.durationSeconds)} s</span></div>
+      <div class="card">Tiempo promedio<span>${data.summary.avgSeconds.toFixed(1)} s</span></div>
+      <div class="card">XP<span>${data.summary.xp}</span></div>
+      <div class="card">Base<span>${Math.round(data.summary.baseAccuracy*100)}%</span></div>
+    </div>
+    <p class="small">El dominio se estima con una versión simplificada de PFA: aumenta con aciertos y disminuye con errores. La recuperabilidad se estima con HLR: R(t)=2<sup>-t/h</sup>, donde h es la vida media estimada de la microhabilidad.</p>
+  </section>
+
+  <section>
+    <h2>Gráficos de progreso y diagnóstico</h2>
+    <div class="charts">
+      <canvas id="masteryChart" width="900" height="420"></canvas>
+      <canvas id="errorsChart" width="900" height="420"></canvas>
+      <canvas id="timeChart" width="900" height="420"></canvas>
+      <canvas id="difficultyChart" width="900" height="420"></canvas>
+      <canvas id="progressChart" width="900" height="420"></canvas>
+      <canvas id="forgettingChart" width="900" height="420"></canvas>
+    </div>
+  </section>
+
+  <section>
+    <h2>Dominio por microhabilidad</h2>
+    <table>
+      <thead><tr><th>Microhabilidad</th><th>Intentos</th><th>Aciertos</th><th>Fallas</th><th>Precisión</th><th>Dominio</th><th>Recuperabilidad</th><th>Vida media</th><th>Tiempo prom.</th></tr></thead>
+      <tbody>
+        ${data.skills.map(s => `<tr>
+          <td>${escapeHTML(s.label)}</td>
+          <td>${s.attempts}</td>
+          <td>${s.correct}</td>
+          <td>${s.wrong}</td>
+          <td>${Math.round(s.accuracy*100)}%</td>
+          <td>${Math.round(s.mastery*100)}%</td>
+          <td>${Math.round(s.recall*100)}%</td>
+          <td>${escapeHTML(formatHalfLife(s.halfLifeHours))}</td>
+          <td>${s.avgSeconds.toFixed(1)} s</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Resultados por nivel de dificultad</h2>
+    <table>
+      <thead><tr><th>Dificultad</th><th>Intentos</th><th>Aciertos</th><th>Fallas</th><th>Precisión</th><th>Tiempo prom.</th></tr></thead>
+      <tbody>
+        ${data.difficulties.map(d => `<tr>
+          <td>${escapeHTML(d.label)}</td><td>${d.attempts}</td><td>${d.correct}</td><td>${d.wrong}</td><td>${Math.round(d.accuracy*100)}%</td><td>${d.avgSeconds.toFixed(1)} s</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Detalle de intentos</h2>
+    <table>
+      <thead><tr><th>#</th><th>Pregunta</th><th>Repaso</th><th>Microhabilidad</th><th>Dificultad</th><th>Resultado</th><th>Tiempo</th><th>Respuesta</th><th>Correcta</th></tr></thead>
+      <tbody>
+        ${data.attempts.map(a => `<tr>
+          <td>${a.attempt}</td>
+          <td>${a.questionId}</td>
+          <td>${a.isReview ? "Sí" : "No"}</td>
+          <td>${escapeHTML(a.skillLabel)}</td>
+          <td>${escapeHTML(a.difficulty)}</td>
+          <td class="${a.correct ? "ok" : "bad"}">${a.correct ? "Correcta" : "Falló"}</td>
+          <td>${(a.responseMs/1000).toFixed(1)} s</td>
+          <td>${escapeHTML(a.selected)}</td>
+          <td>${escapeHTML(a.expected)}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const reportData = ${safeData};
+
+function drawBarChart(canvasId, labels, values, title, suffix = "%") {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height, pad = 58;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = "#17202a";
+  ctx.font = "bold 24px system-ui";
+  ctx.fillText(title, pad, 34);
+  const max = Math.max(1, ...values);
+  const barW = (W - 2*pad) / Math.max(1, labels.length) * .68;
+  labels.forEach((label, i) => {
+    const x = pad + i * ((W - 2*pad) / labels.length) + barW*.2;
+    const h = (H - 120) * (values[i] / max);
+    const y = H - pad - h;
+    ctx.fillStyle = i % 2 ? "#0878c9" : "#26a7ff";
+    ctx.fillRect(x, y, barW, h);
+    ctx.fillStyle = "#17202a";
+    ctx.font = "bold 15px system-ui";
+    ctx.fillText(String(Math.round(values[i])) + suffix, x, y - 8);
+    ctx.save();
+    ctx.translate(x + barW/2, H - 16);
+    ctx.rotate(-Math.PI / 5);
+    ctx.font = "12px system-ui";
+    ctx.fillText(label.slice(0, 18), 0, 0);
+    ctx.restore();
+  });
+}
+
+function drawLineChart(canvasId, series, title, ySuffix = "%") {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height, pad = 58;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = "#17202a";
+  ctx.font = "bold 24px system-ui";
+  ctx.fillText(title, pad, 34);
+  ctx.strokeStyle = "#d9e7f2";
+  ctx.lineWidth = 1;
+  for (let i=0;i<=5;i++) {
+    const y = H-pad - i*(H-2*pad)/5;
+    ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke();
+    ctx.fillStyle = "#607080"; ctx.font = "12px system-ui"; ctx.fillText(String(i*20)+ySuffix, 8, y+4);
+  }
+  const colors = ["#26a7ff","#0878c9","#58cc02","#ff4b4b","#ffc800","#7a5cff","#00b8a9","#ff8a00","#444"];
+  series.forEach((s, idx) => {
+    const vals = s.values;
+    if (!vals.length) return;
+    ctx.strokeStyle = colors[idx % colors.length];
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    vals.forEach((v, i) => {
+      const x = pad + (vals.length === 1 ? 0 : i*(W-2*pad)/(vals.length-1));
+      const y = H - pad - (Math.max(0, Math.min(100, v))/100)*(H-2*pad);
+      if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.fillStyle = colors[idx % colors.length];
+    ctx.font = "12px system-ui";
+    ctx.fillText(s.label.slice(0, 18), W - pad - 160, 62 + idx*18);
+  });
+}
+
+const usedSkills = reportData.skills.filter(s => s.attempts > 0);
+drawBarChart("masteryChart", usedSkills.map(s=>s.label), usedSkills.map(s=>s.mastery*100), "Dominio por microhabilidad");
+drawBarChart("errorsChart", usedSkills.map(s=>s.label), usedSkills.map(s=>s.wrong), "Fallas por microhabilidad", "");
+drawBarChart("timeChart", usedSkills.map(s=>s.label), usedSkills.map(s=>s.avgSeconds), "Tiempo promedio por microhabilidad", "s");
+drawBarChart("difficultyChart", reportData.difficulties.map(d=>d.label), reportData.difficulties.map(d=>d.accuracy*100), "Precisión por dificultad");
+
+const globalProgress = [];
+let ok = 0;
+reportData.attempts.forEach((a, i) => { if (a.correct) ok++; globalProgress.push((ok/(i+1))*100); });
+drawLineChart("progressChart", [{label:"Precisión acumulada", values:globalProgress}], "Progreso acumulado");
+
+const forgettingSeries = usedSkills.map(s => {
+  const vals = [];
+  for (let day=0; day<=7; day++) {
+    const hours = day * 24;
+    vals.push(Math.pow(2, -hours / Math.max(.03, s.halfLifeHours)) * 100);
+  }
+  return { label: s.label, values: vals };
+});
+drawLineChart("forgettingChart", forgettingSeries, "Curvas de olvido estimadas");
+<\/script>
+</body>
+</html>`;
+      downloadTextFile("informe_microhabilidades_limites.html", html, "text/html;charset=utf-8");
+    }
+
     function restartLesson() {
+      questions.length = BASE_QUESTION_COUNT;
       state.index = 0;
       state.selected = null;
       state.checked = false;
@@ -1367,7 +2009,13 @@
       state.hearts = 5;
       state.streak = 0;
       state.correctCount = 0;
+      state.baseCorrectCount = 0;
       state.completed = new Set();
+      state.sessionStart = Date.now();
+      state.currentQuestionStartedAt = Date.now();
+      state.attempts = [];
+      state.reviewCount = 0;
+      state.skills = createSkillState();
       resetQuestionState();
       renderQuestion();
     }
@@ -1376,6 +2024,7 @@
     restartBtn.addEventListener("click", restartLesson);
 
     renderQuestion();
+
   </script>
 </body>
 </html>
